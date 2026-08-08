@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Visibility Optimizer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Visibility Optimizer</h1>
+            <p>وبسایت خود را برای موتورهای جستجوی AI بهینه کنید</p>
+        </header>
+
+        <div class="search-box">
+            <div class="search-row">
+                <input type="text" id="urlInput" class="search-input" placeholder="آدرس وبسایت را وارد کنید..." dir="ltr">
+                <button class="btn btn-primary" onclick="analyzeUrl()">
+                    <span>تحلیل</span>
+                </button>
+                <button class="btn btn-secondary" onclick="quickCheck()">
+                    <span>بررسی سریع</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>در حال تحلیل...</p>
+        </div>
+
+        <div id="results" class="results hidden">
+            <div class="score-section">
+                <div class="score-card main-score">
+                    <div class="score-circle" id="scoreCircle">
+                        <span id="scoreValue">0</span>
+                        <small>/100</small>
+                    </div>
+                    <p>امتیاز کل</p>
+                </div>
+                <div class="score-cards">
+                    <div class="score-card">
+                        <div class="score-icon" id="crawlerIcon">--</div>
+                        <p>دسترسی AI</p>
+                        <span id="crawlerScore">0/100</span>
+                    </div>
+                    <div class="score-card">
+                        <div class="score-icon" id="dataIcon">--</div>
+                        <p>داده ساختاریافته</p>
+                        <span id="dataScore">0/100</span>
+                    </div>
+                    <div class="score-card">
+                        <div class="score-icon" id="contentIcon">--</div>
+                        <p>کیفیت محتوا</p>
+                        <span id="contentScore">0/100</span>
+                    </div>
+                    <div class="score-card">
+                        <div class="score-icon" id="techIcon">--</div>
+                        <p>فنی</p>
+                        <span id="techScore">0/100</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-card">
+                    <h3>🤖 دسترسی ربات‌های AI</h3>
+                    <div id="crawlersList"></div>
+                </div>
+                <div class="detail-card">
+                    <h3>📁 فایل‌های AI</h3>
+                    <div id="filesList"></div>
+                </div>
+                <div class="detail-card">
+                    <h3>📋 داده‌های ساختاریافته</h3>
+                    <div id="schemaList"></div>
+                </div>
+                <div class="detail-card">
+                    <h3>⚠️ مشکلات</h3>
+                    <div id="issuesList"></div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button class="btn btn-success" onclick="generateFiles()">
+                    📥 تولید فایل‌های بهینه
+                </button>
+                <button class="btn btn-info" onclick="startMonitor()">
+                    📈 شروع مانیتورینگ
+                </button>
+            </div>
+
+            <div id="generated" class="generated hidden">
+                <h3>✅ فایل‌های تولید شده</h3>
+                <div id="generatedFiles"></div>
+            </div>
+        </div>
+
+        <div class="features">
+            <div class="feature">
+                <span class="feature-icon">🔍</span>
+                <h3>تحلیل جامع</h3>
+                <p>بررسی robots.txt, llms.txt, agents.json و Schema.org</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">🤖</span>
+                <h3>پشتیبانی از AI</h3>
+                <p>ChatGPT, Gemini, Claude, Perplexity و بیشتر</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">📊</span>
+                <h3>مانیتورینگ</h3>
+                <p>رصد مداوم و دریافت هشدار</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">⚡</span>
+                <h3>تولید خودکار</h3>
+                <p>ایجاد فایل‌های بهینه با یک کلیک</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

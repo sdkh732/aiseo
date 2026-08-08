@@ -1,0 +1,200 @@
+// Robots.txt Analyzer - Checks AI crawler access
+
+import { RobotsAnalysis, AICrawler } from '../../core/types';
+import { AI_CRAWLERS } from '../../config/ai-crawlers';
+
+interface RobotsRule {
+  userAgent: string;
+  allows: string[];
+  disallows: string[];
+}
+
+export function parseRobotsTxt(content: string): RobotsRule[] {
+  const rules: RobotsRule[] = [];
+  let currentRule: RobotsRule | null = null;
+
+  const lines = content.split('\n').map(line => line.trim());
+
+  for (const line of lines) {
+    // Skip comments and empty lines
+    if (line.startsWith('#') || line === '') continue;
+
+    const [key, ...valueParts] = line.split(':');
+    const value = valueParts.join(':').trim();
+
+    if (key.toLowerCase() === 'user-agent') {
+      if (currentRule) rules.push(currentRule);
+      currentRule = {
+        userAgent: value,
+        allows: [],
+        disallows: []
+      };
+    } else if (currentRule) {
+      if (key.toLowerCase() === 'allow') {
+        currentRule.allows.push(value);
+      } else if (key.toLowerCase() === 'disallow') {
+        currentRule.disallows.push(value);
+      }
+    }
+  }
+
+  if (currentRule) rules.push(currentRule);
+  return rules;
+}
+
+export function checkCrawlerAccess(rules: RobotsRule[], crawler: string): { allowed: boolean; paths: string[] } {
+  // Find specific rule for crawler or wildcard
+  const specificRule = rules.find(r => 
+    r.userAgent.toLowerCase() === crawler.toLowerCase()
+  );
+  const wildcardRule = rules.find(r => r.userAgent === '*');
+  
+  const rule = specificRule || wildcardRule;
+  
+  if (!rule) {
+    return { allowed: true, paths: [] };
+  }
+
+  // If there are disallow rules, check if root is disallowed
+  const rootDisallowed = rule.disallows.some(d => d === '/' || d === '');
+  
+  return {
+    allowed: !rootDisallowed || rule.allows.length > 0,
+    paths: [...rule.allows, ...rule.disallows]
+  };
+}
+
+export function analyzeRobotsTxt(content: string | null): RobotsAnalysis {
+  if (!content) {
+    return {
+      exists: false,
+      content: '',
+      aiCrawlers: [],
+      sitemap: false,
+      issues: ['robots.txt file not found'],
+      recommendations: ['Create a robots.txt file to control AI crawler access']
+    };
+  }
+
+  const rules = parseRobotsTxt(content);
+  const aiCrawlerAccess: RobotsAnalysis['aiCrawlers'] = [];
+
+  // Check each AI crawler
+  for (const crawler of AI_CRAWLERS) {
+    const access = checkCrawlerAccess(rules, crawler.userAgent);
+    aiCrawlerAccess.push({
+      crawler: crawler.userAgent,
+      allowed: access.allowed,
+      paths: access.paths
+    });
+  }
+
+  // Check for sitemap
+  const sitemapMatch = content.match(/Sitemap:\s*(.*)/i);
+  const hasSitemap = !!sitemapMatch;
+
+  // Find issues
+  const issues: string[] = [];
+  const recommendations: string[] = [];
+
+  // Check if important AI crawlers are blocked
+  const blockedCrawlers = aiCrawlerAccess.filter((c: any) => !c.allowed);
+  if (blockedCrawlers.length > 0) {
+    issues.push(`AI crawlers blocked: ${blockedCrawlers.map((c: any) => c.crawler).join(', ')}`);
+    recommendations.push('Consider allowing important AI crawlers for better visibility');
+  }
+
+  // Check for GPTBot specifically
+  const gptBot = aiCrawlerAccess.find((c: any) => c.crawler === 'GPTBot');
+  if (gptBot && !gptBot.allowed) {
+    issues.push('GPTBot is blocked - ChatGPT cannot index your content');
+    recommendations.push('Allow GPTBot to appear in ChatGPT search results');
+  }
+
+  // Check for OAI-SearchBot
+  const oaiSearch = aiCrawlerAccess.find((c: any) => c.crawler === 'OAI-SearchBot');
+  if (oaiSearch && !oaiSearch.allowed) {
+    issues.push('OAI-SearchBot is blocked - Your site won\'t appear in ChatGPT search');
+    recommendations.push('Allow OAI-SearchBot for ChatGPT search visibility');
+  }
+
+  // Check for Claude
+  const claude = aiCrawlerAccess.find((c: any) => c.crawler === 'ClaudeBot');
+  if (claude && !claude.allowed) {
+    issues.push('ClaudeBot is blocked - Claude AI cannot access your content');
+    recommendations.push('Allow ClaudeBot for Claude AI visibility');
+  }
+
+  // Check for Perplexity
+  const perplexity = aiCrawlerAccess.find((c: any) => c.crawler === 'PerplexityBot');
+  if (perplexity && !perplexity.allowed) {
+    issues.push('PerplexityBot is blocked - Perplexity AI cannot index your site');
+    recommendations.push('Allow PerplexityBot for Perplexity search visibility');
+  }
+
+  if (!hasSitemap) {
+    issues.push('No sitemap found in robots.txt');
+    recommendations.push('Add a Sitemap directive to help crawlers discover your content');
+  }
+
+  return {
+    exists: true,
+    content,
+    aiCrawlers: aiCrawlerAccess,
+    sitemap: hasSitemap,
+    sitemapUrl: sitemapMatch?.[1]?.trim(),
+    issues,
+    recommendations
+  };
+}
+
+export function generateOptimizedRobotsTxt(
+  existingContent: string | null,
+  siteUrl: string
+): string {
+  const lines: string[] = [];
+  
+  lines.push('# Robots.txt - Optimized for AI Visibility');
+  lines.push('# Generated by AI Visibility Optimizer');
+  lines.push('');
+  
+  // Default rules
+  lines.push('User-agent: *');
+  lines.push('Allow: /');
+  lines.push('');
+  
+  // AI Crawlers - explicitly allow
+  lines.push('# AI Crawlers - Allow for better AI visibility');
+  lines.push('');
+  
+  const aiCrawlerGroups = [
+    { comment: '# OpenAI (ChatGPT)', crawlers: ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User'] },
+    { comment: '# Google AI', crawlers: ['Google-Extended', 'GoogleOther'] },
+    { comment: '# Anthropic (Claude)', crawlers: ['ClaudeBot', 'Claude-Web', 'Anthropic-AI'] },
+    { comment: '# Perplexity AI', crawlers: ['PerplexityBot'] },
+    { comment: '# Meta AI', crawlers: ['Meta-ExternalAgent'] },
+    { comment: '# Amazon AI', crawlers: ['Amazonbot'] },
+    { comment: '# Cohere', crawlers: ['Cohere-ai'] },
+    { comment: '# Common Crawl', crawlers: ['CCBot'] }
+  ];
+
+  for (const group of aiCrawlerGroups) {
+    lines.push(group.comment);
+    for (const crawler of group.crawlers) {
+      lines.push(`User-agent: ${crawler}`);
+      lines.push('Allow: /');
+      lines.push('');
+    }
+  }
+
+  // Add Sitemap
+  lines.push('# Sitemap');
+  lines.push(`Sitemap: ${siteUrl}/sitemap.xml`);
+  lines.push('');
+
+  // Add llms.txt reference
+  lines.push('# AI-friendly content');
+  lines.push(`# See ${siteUrl}/llms.txt for LLM-friendly content`);
+
+  return lines.join('\n');
+}
