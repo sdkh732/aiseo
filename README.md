@@ -49,6 +49,33 @@ Done. Your site is now visible to AI. 🎉
 
 ---
 
+## 🤖 AI-Powered Analysis
+
+Connect DeepSeek, OpenAI, or other AI providers for **intelligent insights**:
+
+```bash
+# Set API key (DeepSeek recommended - cheapest)
+aiseo config --set DEEPSEEK_API_KEY=sk-...
+
+# AI-powered deep analysis
+aiseo ai-analyze https://yoursite.com
+
+# AI-powered content generation
+aiseo ai-generate https://yoursite.com --type llms-txt
+```
+
+**Supported AI Providers:**
+| Provider | Model | Cost |
+|----------|-------|------|
+| **DeepSeek** | deepseek-chat | $0.14/1M tokens |
+| OpenAI | gpt-4o-mini | $0.15/1M tokens |
+| Anthropic | claude-3-haiku | $0.25/1M tokens |
+| Google | gemini-pro | Free tier available |
+| Mistral | mistral-small | $0.20/1M tokens |
+| Groq | llama3-8b | Free tier available |
+
+---
+
 ## ✨ Features
 
 | | Feature | What it does |
@@ -187,6 +214,62 @@ Open `http://localhost:3000`:
 │     [📥 Generate Files]  [📈 Start Monitor]             │
 │                                                         │
 └─────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 🤖 AI Commands
+
+### AI-Powered Analysis
+
+```bash
+# Set API key first
+aiseo config --set DEEPSEEK_API_KEY=sk-...
+
+# Run AI analysis
+aiseo ai-analyze https://example.com
+```
+
+**Output:**
+```
+🤖 AI-Powered Analysis (deepseek/deepseek-chat)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📊 Standard Score: 72/100
+🤖 AI Score: 85/100
+
+📝 Summary:
+   This website has good technical SEO but lacks AI-specific 
+   files. Adding llms.txt would significantly improve visibility.
+
+🔑 Keywords:
+   web development, api, documentation
+
+💡 AI Visibility Tips:
+   • Add llms.txt with curated documentation links
+   • Implement Schema.org Article markup
+   • Create .well-known/agents.json for AI discovery
+   • Add FAQ section for AI citation
+   • Use shorter paragraphs for better AI parsing
+
+📖 Readability:
+   Content is well-structured but could benefit from more 
+   headings and bullet points for AI consumption.
+
+📌 Missing Topics:
+   • API documentation
+   • Getting started guide
+   • Pricing information
+```
+
+### AI Content Generation
+
+```bash
+# Generate llms.txt with AI
+aiseo ai-generate https://example.com --type llms-txt
+
+# Get improvement suggestions
+aiseo ai-generate https://example.com --type suggestions
 ```
 
 ---

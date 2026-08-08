@@ -140,6 +140,40 @@ export const AI_CRAWLERS: AICrawler[] = [
     docsUrl: 'https://commoncrawl.org'
   },
 
+  // DeepSeek Crawlers
+  {
+    name: 'DeepSeekBot',
+    company: 'DeepSeek',
+    userAgent: 'DeepSeekBot',
+    purpose: 'search',
+    docsUrl: 'https://platform.deepseek.com'
+  },
+  {
+    name: 'DeepSeek-Web',
+    company: 'DeepSeek',
+    userAgent: 'DeepSeek-Web',
+    purpose: 'live-retrieval',
+    docsUrl: 'https://platform.deepseek.com'
+  },
+
+  // Mistral Crawlers
+  {
+    name: 'MistralAI-User',
+    company: 'Mistral AI',
+    userAgent: 'MistralAI-User',
+    purpose: 'search',
+    docsUrl: 'https://docs.mistral.ai'
+  },
+
+  // Groq Crawlers
+  {
+    name: 'GroqBot',
+    company: 'Groq',
+    userAgent: 'GroqBot',
+    purpose: 'search',
+    docsUrl: 'https://console.groq.com'
+  },
+
   // Bing Crawlers
   {
     name: 'Bingbot',

@@ -9,8 +9,9 @@ import Table from 'cli-table3';
 import { Analyzer } from '../core/analyzer';
 import { Generator } from '../modules/generator/file-generator';
 import { Monitor } from '../modules/monitor/monitor';
+import { analyzeWithAI, isAIAvailable, getProviderInfo } from '../modules/ai-analysis/ai-analyzer';
 import { startDashboard } from '../web/server';
-import { loadConfig, hasValidApiKey } from '../config/config';
+import { loadConfig, hasValidApiKey, getConfig } from '../config/config';
 import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 
@@ -756,10 +757,184 @@ program
     
     if (!hasKey) {
       console.log(chalk.yellow('💡 Tip: Add an API key for AI-enhanced analysis:'));
-      console.log(chalk.cyan('   aiseo config --set OPENAI_API_KEY=sk-...'));
+      console.log(chalk.cyan('   aiseo config --set DEEPSEEK_API_KEY=sk-...'));
     }
 
     console.log('');
+  });
+
+// AI Analyze command
+program
+  .command('ai-analyze')
+  .description('AI-powered deep analysis (requires API key)')
+  .argument('<url>', 'URL to analyze')
+  .option('--provider <provider>', 'AI provider to use (deepseek, openai, anthropic, google, mistral, groq)')
+  .action(async (url: string, options: any) => {
+    const normalizedUrl = normalizeUrl(url);
+    
+    // Check if AI is available
+    if (!isAIAvailable()) {
+      console.log('');
+      console.log(chalk.red('❌ No AI API key configured'));
+      console.log('');
+      console.log('To use AI analysis, add an API key:');
+      console.log('');
+      console.log(chalk.cyan('  # DeepSeek (Recommended - cheapest)'));
+      console.log(chalk.cyan('  aiseo config --set DEEPSEEK_API_KEY=sk-...'));
+      console.log('');
+      console.log(chalk.cyan('  # OpenAI'));
+      console.log(chalk.cyan('  aiseo config --set OPENAI_API_KEY=sk-...'));
+      console.log('');
+      console.log(chalk.cyan('  # Anthropic'));
+      console.log(chalk.cyan('  aiseo config --set ANTHROPIC_API_KEY=sk-ant-...'));
+      console.log('');
+      return;
+    }
+
+    const providerInfo = getProviderInfo();
+    console.log('');
+    console.log(chalk.bold(`🤖 AI-Powered Analysis (${providerInfo.provider}/${providerInfo.model})`));
+    console.log(chalk.gray('━'.repeat(50)));
+    console.log('');
+
+    const spinner = ora(`Fetching ${normalizedUrl}...`).start();
+
+    try {
+      // First do regular analysis
+      const analyzer = new Analyzer();
+      spinner.text = 'Running standard analysis...';
+      const analysis = await analyzer.analyze(normalizedUrl);
+      
+      spinner.text = 'Running AI analysis...';
+      
+      // Then enhance with AI
+      const aiResult = await analyzeWithAI({
+        url: normalizedUrl,
+        title: analysis.title,
+        description: analysis.description,
+        content: analysis.description || '',
+        schema: analysis.schema.data,
+        robotsStatus: analysis.robots.exists ? 'Found' : 'Missing',
+        hasLlmsTxt: analysis.llmsTxt.exists,
+        hasAgentsJson: analysis.agentsJson.exists
+      });
+
+      spinner.succeed('Analysis complete!');
+
+      // Display results
+      console.log('');
+      console.log(chalk.bold('📊 Standard Score:'), `${analysis.score.total}/100`);
+      console.log(chalk.bold('🤖 AI Score:'), `${aiResult.contentScore}/100`);
+      console.log('');
+      
+      console.log(chalk.bold('📝 Summary:'));
+      console.log(`   ${aiResult.summary}`);
+      console.log('');
+
+      if (aiResult.keywords.length > 0) {
+        console.log(chalk.bold('🔑 Keywords:'));
+        console.log(`   ${aiResult.keywords.join(', ')}`);
+        console.log('');
+      }
+
+      if (aiResult.aiVisibilityTips.length > 0) {
+        console.log(chalk.bold('💡 AI Visibility Tips:'));
+        for (const tip of aiResult.aiVisibilityTips) {
+          console.log(`   • ${tip}`);
+        }
+        console.log('');
+      }
+
+      if (aiResult.readabilityFeedback) {
+        console.log(chalk.bold('📖 Readability:'));
+        console.log(`   ${aiResult.readabilityFeedback}`);
+        console.log('');
+      }
+
+      if (aiResult.missingTopics.length > 0) {
+        console.log(chalk.bold('📌 Missing Topics:'));
+        for (const topic of aiResult.missingTopics) {
+          console.log(`   • ${topic}`);
+        }
+        console.log('');
+      }
+
+    } catch (error: any) {
+      spinner.fail('AI Analysis failed');
+      console.error(chalk.red(`Error: ${error.message}`));
+    }
+  });
+
+// AI Generate command
+program
+  .command('ai-generate')
+  .description('AI-powered content generation (requires API key)')
+  .argument('<url>', 'URL to analyze')
+  .option('--type <type>', 'Content type (llms-txt, schema, suggestions)', 'suggestions')
+  .action(async (url: string, options: any) => {
+    const normalizedUrl = normalizeUrl(url);
+    
+    if (!isAIAvailable()) {
+      console.log(chalk.red('❌ No AI API key configured. Run: aiseo config --set DEEPSEEK_API_KEY=sk-...'));
+      return;
+    }
+
+    const providerInfo = getProviderInfo();
+    console.log('');
+    console.log(chalk.bold(`🤖 AI Content Generation (${providerInfo.provider})`));
+    console.log(chalk.gray('━'.repeat(50)));
+
+    const spinner = ora('Analyzing...').start();
+
+    try {
+      const analyzer = new Analyzer();
+      const analysis = await analyzer.analyze(normalizedUrl);
+
+      spinner.text = 'Generating with AI...';
+
+      const { generateContentSuggestions, generateLlmsTxtWithAI } = require('../modules/ai-analysis/ai-analyzer');
+
+      if (options.type === 'llms-txt') {
+        const llmsTxt = await generateLlmsTxtWithAI({
+          name: analysis.title,
+          url: normalizedUrl,
+          description: analysis.description,
+          pages: [{ title: analysis.title, url: normalizedUrl, description: analysis.description }]
+        });
+
+        spinner.succeed('Generated!');
+        console.log('');
+        console.log(chalk.bold('📄 Generated llms.txt:'));
+        console.log('');
+        console.log(llmsTxt);
+        
+        // Save to file
+        writeFileSync('llms.txt', llmsTxt);
+        console.log('');
+        console.log(chalk.green('✅ Saved to llms.txt'));
+        
+      } else {
+        const suggestions = await generateContentSuggestions({
+          url: normalizedUrl,
+          title: analysis.title,
+          description: analysis.description,
+          contentType: 'website'
+        });
+
+        spinner.succeed('Generated!');
+        console.log('');
+        console.log(chalk.bold('💡 AI Suggestions:'));
+        console.log('');
+        for (let i = 0; i < suggestions.length; i++) {
+          console.log(`   ${i + 1}. ${suggestions[i]}`);
+        }
+      }
+
+      console.log('');
+    } catch (error: any) {
+      spinner.fail('Failed');
+      console.error(chalk.red(`Error: ${error.message}`));
+    }
   });
 
 program.parse();
