@@ -10,7 +10,8 @@ import { Analyzer } from '../core/analyzer';
 import { Generator } from '../modules/generator/file-generator';
 import { Monitor } from '../modules/monitor/monitor';
 import { startDashboard } from '../web/server';
-import { writeFileSync, mkdirSync, existsSync } from 'fs';
+import { loadConfig, hasValidApiKey } from '../config/config';
+import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 
 // Normalize URL
@@ -606,6 +607,159 @@ program
     console.log(chalk.green(`✅ Dashboard running at http://localhost:${port}`));
     console.log('');
     console.log(chalk.gray('Press Ctrl+C to stop'));
+  });
+
+// Config command
+program
+  .command('config')
+  .description('Show or update configuration')
+  .option('--show', 'Show current configuration')
+  .option('--setup', 'Interactive setup')
+  .option('--set <key=value>', 'Set a configuration value')
+  .action((options: any) => {
+    if (options.show) {
+      const config = loadConfig();
+      console.log('');
+      console.log(chalk.bold('⚙️  Current Configuration'));
+      console.log(chalk.gray('━'.repeat(40)));
+      console.log('');
+      console.log(chalk.bold('API Keys:'));
+      console.log(`  OpenAI:    ${config.openaiApiKey ? '✅ Configured' : '❌ Not set'}`);
+      console.log(`  Anthropic: ${config.anthropicApiKey ? '✅ Configured' : '❌ Not set'}`);
+      console.log(`  Google:    ${config.googleApiKey ? '✅ Configured' : '❌ Not set'}`);
+      console.log('');
+      console.log(chalk.bold('Settings:'));
+      console.log(`  AI Analysis: ${config.aiAnalysisEnabled ? '✅ Enabled' : '❌ Disabled'}`);
+      console.log(`  AI Model:    ${config.aiAnalysisModel}`);
+      console.log(`  Port:        ${config.port}`);
+      console.log('');
+      console.log(chalk.bold('Scoring Weights:'));
+      console.log(`  Crawler Access:   ${config.scoring.crawlerAccess * 100}%`);
+      console.log(`  Structured Data:  ${config.scoring.structuredData * 100}%`);
+      console.log(`  Content Quality:  ${config.scoring.contentQuality * 100}%`);
+      console.log(`  Technical:        ${config.scoring.technical * 100}%`);
+      console.log('');
+      console.log(chalk.gray('Config file: .env'));
+      console.log('');
+      return;
+    }
+
+    if (options.set) {
+      const [key, value] = options.set.split('=');
+      if (!key || !value) {
+        console.log(chalk.red('Invalid format. Use: --set KEY=VALUE'));
+        return;
+      }
+
+      const envPath = join(process.cwd(), '.env');
+      let envContent = '';
+      
+      if (existsSync(envPath)) {
+        envContent = readFileSync(envPath, 'utf-8');
+      }
+
+      // Update or add the key
+      const regex = new RegExp(`^${key}=.*$`, 'm');
+      if (regex.test(envContent)) {
+        envContent = envContent.replace(regex, `${key}=${value}`);
+      } else {
+        envContent += `\n${key}=${value}`;
+      }
+
+      writeFileSync(envPath, envContent.trim() + '\n');
+      console.log(chalk.green(`✅ Set ${key}=${value}`));
+      return;
+    }
+
+    if (options.setup) {
+      console.log('');
+      console.log(chalk.bold('⚙️  AISEO Setup Wizard'));
+      console.log(chalk.gray('━'.repeat(40)));
+      console.log('');
+      console.log('To configure AISEO, create a .env file with the following:');
+      console.log('');
+      console.log(chalk.cyan('# Required for AI-enhanced analysis'));
+      console.log(chalk.cyan('OPENAI_API_KEY=sk-...'));
+      console.log(chalk.cyan('# OR'));
+      console.log(chalk.cyan('ANTHROPIC_API_KEY=sk-ant-...'));
+      console.log(chalk.cyan('# OR'));
+      console.log(chalk.cyan('GOOGLE_API_KEY=AIza...'));
+      console.log('');
+      console.log(chalk.cyan('# Optional settings'));
+      console.log(chalk.cyan('AI_ANALYSIS_ENABLED=true'));
+      console.log(chalk.cyan('PORT=3000'));
+      console.log('');
+      console.log('Quick setup:');
+      console.log(chalk.green('  cp .env.example .env'));
+      console.log(chalk.green('  nano .env'));
+      console.log('');
+      return;
+    }
+
+    // Default: show help
+    console.log('');
+    console.log(chalk.bold('⚙️  Configuration Commands:'));
+    console.log('');
+    console.log('  aiseo config --show     Show current config');
+    console.log('  aiseo config --set KEY=VALUE  Set a value');
+    console.log('  aiseo config --setup    Setup wizard');
+    console.log('');
+  });
+
+// Check command - verify setup
+program
+  .command('check')
+  .description('Check system requirements and configuration')
+  .action(() => {
+    console.log('');
+    console.log(chalk.bold('🔍 System Check'));
+    console.log(chalk.gray('━'.repeat(40)));
+    console.log('');
+
+    // Node.js version
+    const nodeVersion = process.version;
+    const major = parseInt(nodeVersion.slice(1).split('.')[0]);
+    console.log(`Node.js: ${major >= 18 ? '✅' : '❌'} ${nodeVersion} ${major < 18 ? '(requires 18+)' : ''}`);
+
+    // Config file
+    const envExists = existsSync(join(process.cwd(), '.env'));
+    console.log(`Config:  ${envExists ? '✅ .env found' : '⚠️  No .env file (using defaults)'}`);
+
+    // API keys
+    const config = loadConfig();
+    const hasKey = hasValidApiKey();
+    console.log(`API Key: ${hasKey ? '✅ Configured' : '⚠️  Not set (AI analysis disabled)'}`);
+
+    // Dependencies
+    try {
+      require('axios');
+      console.log('axios:   ✅');
+    } catch {
+      console.log('axios:   ❌ Run: npm install');
+    }
+
+    try {
+      require('cheerio');
+      console.log('cheerio: ✅');
+    } catch {
+      console.log('cheerio: ❌ Run: npm install');
+    }
+
+    try {
+      require('express');
+      console.log('express: ✅');
+    } catch {
+      console.log('express: ❌ Run: npm install');
+    }
+
+    console.log('');
+    
+    if (!hasKey) {
+      console.log(chalk.yellow('💡 Tip: Add an API key for AI-enhanced analysis:'));
+      console.log(chalk.cyan('   aiseo config --set OPENAI_API_KEY=sk-...'));
+    }
+
+    console.log('');
   });
 
 program.parse();
